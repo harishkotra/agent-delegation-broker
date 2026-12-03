@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Test / coverage output
+coverage/
+.vitest/
+.nyc_output/
+
+# Temporary / cache files
+tmp/
+temp/
+.cache/
+*.tmp
+*.swp
+*.swo
+
+# OS / editor junk
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+.idea/
+.vscode/
+*.sublime-workspace
+
+# Runtime artifacts
+*.pid
+*.seed
+
+# Note: demo/screenshot.png and all Markdown docs ARE intentionally committed.

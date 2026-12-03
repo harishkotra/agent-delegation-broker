@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agent Delegation Broker · Interactive Demo</title>
+<style>
+  :root {
+    /* Solid, layered surfaces — no gradients anywhere */
+    --bg: #0e1117;
+    --surface: #161b25;
+    --surface-2: #1d2430;
+    --surface-3: #242c3a;
+    --separator: rgba(255, 255, 255, 0.10);
+    --separator-strong: rgba(255, 255, 255, 0.18);
+    --text: #f5f7fa;
+    --text-2: #aeb8c8;
+    --text-3: #7d889b;
+    --accent: #0a84ff;       /* iOS system blue */
+    --accent-2: #30d158;     /* iOS system green */
+    --warn: #ff9f0a;         /* iOS system orange */
+    --danger: #ff453a;       /* iOS system red */
+    --purple: #bf5af2;       /* iOS system purple — sub-agent */
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 100%/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Translucent chrome: floating functional layer */
+  header {
+    position: sticky; top: 0; z-index: 10;
+    padding: 22px 32px 20px;
+    background: rgba(14, 17, 23, 0.72);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--separator);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px; justify-content: space-between;
+  }
+  .brand h1 { margin: 0; font-size: 22px; line-height: 1.1; letter-spacing: -0.02em; font-weight: 650; }
+  .brand p { margin: 5px 0 0; color: var(--text-2); font-size: 13px; letter-spacing: 0.005em; }
+  .badge {
+    font-size: 12px; font-family: var(--mono); letter-spacing: 0;
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(48, 209, 88, 0.14); color: var(--accent-2);
+    border: 1px solid rgba(48, 209, 88, 0.32);
+    white-space: nowrap;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--separator);
+    border-radius: 14px; padding: 22px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.18);
+  }
+  .card h2 { margin: 0 0 4px; font-size: 17px; line-height: 1.2; letter-spacing: -0.01em; font-weight: 650; }
+  .card .sub { color: var(--text-2); font-size: 13px; letter-spacing: 0.005em; margin-bottom: 18px; }
+  label {
+    display: block; font-size: 11px; color: var(--text-2); margin: 14px 0 6px;
+    text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600;
+  }
+  input, select {
+    width: 100%; padding: 11px 12px; border-radius: 9px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--separator-strong);
+    font: inherit; font-size: 14px; letter-spacing: 0; outline: none;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(10,132,255,.25); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 520px) { .row, .row-3 { grid-template-columns: 1fr; } }
+
+  /* Feedback on pointer-down, not on release. Compositor-friendly only. */
+  button {
+    width: 100%; margin-top: 18px; padding: 12px 14px; border: none; border-radius: 9px;
+    background: var(--accent); color: #fff;
+    font: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0;
+    cursor: pointer;
+    transition: transform 120ms ease-out, opacity 120ms ease-out, background-color 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button:hover { background: #0070e0; }
+  button:active { transform: scale(0.97); opacity: 0.9; transition-duration: 60ms; }
+  button.ghost { background: var(--surface-2); border: 1px solid var(--separator-strong); color: var(--text); margin-top: 10px; }
+  button.ghost:hover { background: var(--surface-3); }
+  button.success { background: var(--accent-2); color:#062012; }
+  button.success:hover { background: #28b94b; }
+  button.danger { background: var(--danger); color: #fff; }
+  button.danger:hover { background: #e03a30; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Step tracker — symmetric, anchored, clear state */
+  .steps { margin-top: 10px; }
+  .step {
+    display: flex; align-items: center; gap: 12px; padding: 10px 0;
+    border-bottom: 1px solid var(--separator); font-size: 14px; letter-spacing: 0;
+  }
+  .step:last-child { border-bottom: none; }
+  .dot {
+    width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto;
+    background: var(--surface-2); border: 1px solid var(--separator-strong);
+    display: grid; place-items: center; font-size: 11px; font-family: var(--mono); color: var(--text-3);
+    transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+  }
+  .step.done .dot { background: rgba(48,209,88,.16); border-color: var(--accent-2); color: var(--accent-2); }
+  .step.active .dot { background: rgba(10,132,255,.18); border-color: var(--accent); color: var(--accent); }
+  .step.failed .dot { background: rgba(255,69,58,.16); border-color: var(--danger); color: var(--danger); }
+  .step .label { flex: 1; }
+  .step .tag { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+
+  pre {
+    background: var(--bg); border: 1px solid var(--separator); border-radius: 10px;
+    padding: 14px; font-family: var(--mono); font-size: 12px; line-height: 1.55; color: #c7dbff;
+    overflow: auto; max-height: 260px; margin: 0; white-space: pre-wrap; word-break: break-word;
+  }
+  .resp-head { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 8px; }
+  .status { font-family: var(--mono); font-size: 12px; }
+  .status.ok { color: var(--accent-2); } .status.err { color: var(--danger); }
+
+  /* Token identity card — heavier surface for hierarchy */
+  .token-box { background: var(--surface-2); border: 1px solid var(--separator); border-radius: 10px; padding: 14px; }
+  .token-id { font-family: var(--mono); font-size: 12px; color: var(--accent); word-break: break-all; margin-top: 4px; }
+  .meta-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--separator); font-size: 13px; }
+  .meta-row:last-child { border-bottom: none; }
+  .meta-row .k { color: var(--text-3); }
+  .meta-row .v { font-family: var(--mono); color: var(--text); text-align: right; }
+  .pill { display:inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-family: var(--mono); }
+  .pill.active { background: rgba(48,209,88,.14); color: var(--accent-2); }
+  .pill.revoked { background: rgba(255,69,58,.14); color: var(--danger); }
+
+  /* Audit trail — timeline with anchored dot */
+  .audit-item {
+    display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--separator); font-size: 13px;
+  }
+  .audit-item:last-child { border-bottom: none; }
+  .audit-mark { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); margin-top: 6px; flex: 0 0 auto; }
+  .audit-item.mint .audit-mark { background: var(--accent); }
+  .audit-item.verify .audit-mark { background: var(--accent-2); }
+  .audit-item.revoke .audit-mark, .audit-item.policy_violation .audit-mark, .audit-item.expire .audit-mark { background: var(--danger); }
+  .audit-detail { flex: 1; }
+  .audit-action { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+  .audit-time { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+  .empty { color: var(--text-3); font-size: 13px; padding: 12px 0; }
+
+  .hint { font-size: 12px; color: var(--text-3); margin-top: 10px; }
+  .api-bar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--separator);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 22px;
+  }
+  .api-bar label { margin: 0; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 13px; }
+  .api-bar input { width: 260px; }
+  .flow-note { font-size: 13px; color: var(--text-2); margin: 0 0 18px; letter-spacing: 0.005em; }
+  .public-key { font-family: var(--mono); font-size: 11px; color: var(--purple); word-break: break-all; }
+  .stack { display: flex; flex-direction: column; gap: 20px; }
+
+  /* Accessibility: gentler equivalents; frosted solids; defined borders */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+    button:active { transform: none; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    header { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  }
+  @media (prefers-contrast: more) {
+    :root {
+      --bg: #000; --surface: #0a0a0a; --surface-2: #141414; --surface-3: #1e1e1e;
+      --separator: rgba(255,255,255,.35); --separator-strong: rgba(255,255,255,.6);
+      --text-2: #d0d0d0; --text-3: #b0b0b0;
+    }
+    .card, .api-bar, pre, header { border-color: var(--separator-strong); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Agent Delegation Broker <span class="badge" style="color:var(--accent);background:rgba(10,132,255,.12);border-color:rgba(10,132,255,.32)">LIVE DEMO</span></h1>
+    <p>Scoped signing authority for agent-to-agent delegation — mint, verify, enforce policy, revoke.</p>
+  </div>
+  <div class="badge" id="healthBadge">checking API…</div>
+</header>
+
+<div class="wrap">
+  <div class="api-bar">
+    <label for="baseUrl">API base URL</label>
+    <input id="baseUrl" value="http://127.0.0.1:3100" />
+    <span class="hint">Start with <code style="font-family:var(--mono);background:var(--surface-2);padding:2px 6px;border-radius:5px">PORT=3100 npm run dev</code></span>
+  </div>
+
+  <p class="flow-note">Every action below is a real HTTP call to the broker. The Ed25519 keypair is generated on server start — restart the server and the public key changes.</p>
+
+  <div class="grid">
+    <div class="stack">
+      <!-- LEFT: mint flow -->
+      <div class="card">
+        <h2>1 · Mint a delegation</h2>
+        <div class="sub">A main agent grants a sub-agent scoped authority.</div>
+        <div class="row">
+          <div><label>Main agent</label><input id="mainAgent" value="main-agent-1" /></div>
+          <div><label>Sub-agent</label><input id="subAgent" value="shopping-agent" /></div>
+        </div>
+        <div class="row-3">
+          <div><label>Spend cap</label><input id="spendCap" type="number" value="100" /></div>
+          <div><label>TTL (seconds)</label><input id="ttl" type="number" value="3600" /></div>
+          <div><label>Rate / min</label><input id="rate" type="number" value="30" /></div>
+        </div>
+        <label>Allowed endpoints (comma-separated)</label>
+        <input id="endpoints" value="/pay,/cart,/status" />
+        <button id="btnMint">Mint signed token</button>
+      </div>
+
+      <!-- Token details -->
+      <div class="card">
+        <h2>2 · Token</h2>
+        <div class="sub" id="tokenSub">No token minted yet.</div>
+        <div class="token-box" id="tokenBox" hidden>
+          <div style="font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em">Token ID</div>
+          <div class="token-id" id="tokenId">—</div>
+          <div style="margin-top:12px">
+            <div class="meta-row"><span class="k">Scope</span><span class="v" id="mScope">—</span></div>
+            <div class="meta-row"><span class="k">Spend cap</span><span class="v" id="mCap">—</span></div>
+            <div class="meta-row"><span class="k">Expires</span><span class="v" id="mExp">—</span></div>
+            <div class="meta-row"><span class="k">Status</span><span class="v"><span class="pill active" id="mStatus">active</span></span></div>
+            <div class="meta-row"><span class="k">Signature</span><span class="v" id="mSig" style="font-size:10px">—</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: verify / check / revoke -->
+      <div class="card">
+        <h2>3 · Verify &amp; enforce</h2>
+        <div class="sub">Check the signature, then enforce the policy on a request.</div>
+        <button id="btnVerify" disabled>Verify signature</button>
+        <div class="row" style="margin-top:14px">
+          <div><label>Endpoint</label><input id="endpoint" value="/pay" /></div>
+          <div><label>Amount</label><input id="amount" type="number" value="50" /></div>
+        </div>
+        <button id="btnCheck" class="ghost" disabled>Check policy →</button>
+        <button id="btnRevoke" class="danger" disabled>Revoke token</button>
+
+        <div class="steps" id="steps">
+          <div class="step" data-step="mint"><div class="dot">1</div><div class="label">Token minted &amp; signed</div><div class="tag">POST /delegate</div></div>
+          <div class="step" data-step="verify"><div class="dot">2</div><div class="label">Signature verified</div><div class="tag">GET /verify/:id</div></div>
+          <div class="step" data-step="check"><div class="dot">3</div><div class="label">Policy allowed</div><div class="tag">POST /check</div></div>
+          <div class="step" data-step="revoke"><div class="dot">4</div><div class="label">Token revoked</div><div class="tag">POST /revoke/:id</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <!-- Live response -->
+      <div class="card">
+        <div class="resp-head">
+          <div>
+            <h2>Live API response</h2>
+            <div class="sub" style="margin:0" id="lastEndpoint">No request yet</div>
+          </div>
+          <span class="status" id="status"></span>
+        </div>
+        <pre id="output">// Mint a token to begin…</pre>
+        <div class="hint">DevTools → Network shows the raw requests.</div>
+        <button id="btnFullFlow" class="success">▶ Run full flow automatically</button>
+      </div>
+
+      <!-- Audit trail -->
+      <div class="card">
+        <h2>Audit trail</h2>
+        <div class="sub">Every mint / verify / policy decision / revoke is recorded.</div>
+        <div id="auditList"><div class="empty">No events yet.</div></div>
+        <button id="btnAudit" class="ghost">Refresh audit log</button>
+      </div>
+
+      <!-- Public key -->
+      <div class="card">
+        <h2>Service public key</h2>
+        <div class="sub">Ed25519 public key — verify signatures externally.</div>
+        <div class="public-key" id="publicKey">—</div>
+        <button id="btnKey" class="ghost">Load public key</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id)
+  const base = () => $('baseUrl').value.replace(/\/$/, '')
+  let tokenId = null
+
+  function mark(name, state) {
+    const el = document.querySelector('[data-step="' + name + '"]')
+    if (el) { el.classList.remove('active', 'done', 'failed'); if (state) el.classList.add(state) }
+  }
+  function setResp(endpoint, status, data, isErr) {
+    $('lastEndpoint').textContent = endpoint
+    const s = $('status')
+    s.textContent = status
+    s.className = 'status ' + (isErr ? 'err' : 'ok')
+    $('output').textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2)
+  }
+  async function call(method, path, body, label) {
+    try {
+      const res = await fetch(base() + path, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      })
+      const text = await res.text()
+      let data
+      try { data = JSON.parse(text) } catch { data = text }
+      setResp(label || method + ' ' + path, res.status + ' ' + res.statusText, data, !res.ok)
+      return { ok: res.ok, data }
+    } catch (e) {
+      setResp(label || method + ' ' + path, 'NETWORK ERROR', String(e), true)
+      return { ok: false, data: null }
+    }
+  }
+  async function checkHealth() {
+    const r = await call('GET', '/health', null, 'GET /health')
+    $('healthBadge').textContent = r.ok ? '● API healthy · v' + (r.data && r.data.version) : '● API unreachable'
+  }
+  function enableActions(enabled) {
+    ['btnVerify','btnCheck','btnRevoke'].forEach(id => $(id).disabled = !enabled)
+  }
+  function short(str, n = 16) { return str ? str.slice(0, n) + '…' : '—' }
+
+  function showToken(t) {
+    $('tokenBox').hidden = false
+    $('tokenSub').textContent = 'Signed with Ed25519.'
+    $('tokenId').textContent = t.id
+    $('mScope').textContent = t.policy.allowedEndpoints.join(', ') || 'any'
+    $('mCap').textContent = String(t.policy.spendCap)
+    $('mExp').textContent = new Date(t.expiresAt).toLocaleString()
+    $('mSig').textContent = short(t.signature, 20)
+    const p = $('mStatus')
+    p.textContent = t.revoked ? 'revoked' : 'active'
+    p.className = 'pill ' + (t.revoked ? 'revoked' : 'active')
+  }
+
+  async function mint() {
+    mark('mint', 'active')
+    const policy = {
+      spendCap: Number($('spendCap').value),
+      allowedEndpoints: $('endpoints').value.split(',').map(s => s.trim()).filter(Boolean),
+      ttlSeconds: Number($('ttl').value),
+      rateLimitPerMinute: Number($('rate').value),
+    }
+    const r = await call('POST', '/delegate', {
+      mainAgentId: $('mainAgent').value,
+      subAgentId: $('subAgent').value,
+      policy,
+    }, 'POST /delegate')
+    if (r.ok && r.data.token) {
+      tokenId = r.data.token.id
+      showToken(r.data.token)
+      enableActions(true)
+      mark('mint', 'done')
+      await refreshAudit()
+    } else mark('mint', 'failed')
+    return r
+  }
+
+  async function verify() {
+    if (!tokenId) return
+    mark('verify', 'active')
+    const r = await call('GET', '/verify/' + tokenId, null, 'GET /verify/:id')
+    mark('verify', r.ok ? 'done' : 'failed')
+    await refreshAudit()
+    return r
+  }
+
+  async function check() {
+    if (!tokenId) return
+    mark('check', 'active')
+    const r = await call('POST', '/check', {
+      tokenId, endpoint: $('endpoint').value, amount: Number($('amount').value),
+    }, 'POST /check')
+    if (r.ok && r.data.allowed) mark('check', 'done')
+    else mark('check', 'failed')
+    await refreshAudit()
+    return r
+  }
+
+  async function revoke() {
+    if (!tokenId) return
+    mark('revoke', 'active')
+    const r = await call('POST', '/revoke/' + tokenId, null, 'POST /revoke/:id')
+    if (r.ok) {
+      mark('revoke', 'done')
+      const p = $('mStatus'); p.textContent = 'revoked'; p.className = 'pill revoked'
+    } else mark('revoke', 'failed')
+    await refreshAudit()
+    return r
+  }
+
+  async function fullFlow() {
+    await mint(); if (!tokenId) return
+    await new Promise(r => setTimeout(r, 200))
+    await verify()
+    await new Promise(r => setTimeout(r, 200))
+    await check()
+    await new Promise(r => setTimeout(r, 200))
+    await revoke()
+  }
+
+  async function refreshAudit() {
+    const r = await call('GET', '/audit', null, 'GET /audit')
+    const list = $('auditList')
+    if (!r.ok || !r.data.audits || r.data.audits.length === 0) {
+      list.innerHTML = '<div class="empty">No events yet.</div>'
+      return
+    }
+    // Show most recent first; this is a status surface, not a gesture surface —
+    // a short opacity transition is the reduced-motion-friendly equivalent.
+    list.innerHTML = r.data.audits.slice().reverse().map(a => `
+      <div class="audit-item ${a.action}">
+        <div class="audit-mark"></div>
+        <div class="audit-detail">
+          <div>${a.details}</div>
+          <div class="audit-action">${a.action} · ${a.agentId}</div>
+        </div>
+        <div class="audit-time">${new Date(a.timestamp).toLocaleTimeString()}</div>
+      </div>`).join('')
+  }
+
+  async function loadKey() {
+    const r = await call('GET', '/public-key', null, 'GET /public-key')
+    if (r.ok) $('publicKey').textContent = r.data.publicKey
+  }
+
+  $('btnMint').onclick = mint
+  $('btnVerify').onclick = verify
+  $('btnCheck').onclick = check
+  $('btnRevoke').onclick = revoke
+  $('btnFullFlow').onclick = fullFlow
+  $('btnAudit').onclick = refreshAudit
+  $('btnKey').onclick = loadKey
+  $('baseUrl').onchange = () => { checkHealth(); loadKey() }
+  checkHealth()
+  loadKey()
+</script>
+</body>
+</html>
