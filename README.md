@@ -6,6 +6,10 @@ It also ships with an **interactive browser demo** so you can click through the 
 
 > **Status:** MVP / reference implementation. Signing keys are generated in memory on every start, and all tokens + audits are lost on restart. No real funds move. See [Roadmap](#roadmap--ideas-for-contributors) before considering production use.
 
+<img width="2912" height="3412" alt="screencapture-localhost-3100-demo-2026-12-03-23_31_27" src="https://github.com/user-attachments/assets/cc8a0b2c-9168-4bcd-8170-5e3a00ff050b" />
+
+https://github.com/user-attachments/assets/4e823ef7-f242-42d9-a570-edb7b577e52f
+
 ---
 
 ## Table of contents
